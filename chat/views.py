@@ -8,7 +8,7 @@ from chat.serializers import MessageSerializer
 
 def getFriendsList(id):
     """
-    Get the list of friends of the  user
+    Get the list of friends of the user
     :param: user id
     :return: list of friends
     """
@@ -27,13 +27,19 @@ def getFriendsList(id):
 
 def getUserId(username):
     """
-    Get the user id by the username
-    :param username:
-    :return: int
+    Get the user id by the username.
+    If user profile doesn't exist, create one automatically.
     """
-    use = UserProfile.objects.get(username=username)
-    id = use.id
-    return id
+    try:
+        use = UserProfile.objects.get(username=username)
+    except UserProfile.DoesNotExist:
+        from django.contrib.auth.models import User
+        user = User.objects.get(username=username)
+        use = UserProfile.objects.create(
+            username=username,
+            name=user.get_full_name() or username
+        )
+    return use.id
 
 
 def index(request):
@@ -71,7 +77,7 @@ def search(request):
         for user in users:
             if query in user.name or query in user.username:
                 user_ls.append(user)
-        return render(request, "chat/search.html", {'users': user_ls, })
+        return render(request, "chat/search.html", {'users': user_ls})
 
     try:
         users = users[:10]
@@ -89,7 +95,6 @@ def addFriend(request, name):
     :param name:
     :return:
     """
-
     username = request.user.username
     id = getUserId(username)
     friend = UserProfile.objects.get(username=name)
@@ -118,14 +123,22 @@ def chat(request, username):
     friend = UserProfile.objects.get(username=username)
     id = getUserId(request.user.username)
     curr_user = UserProfile.objects.get(id=id)
-    messages = Messages.objects.filter(sender_name=id, receiver_name=friend.id) | Messages.objects.filter(sender_name=friend.id, receiver_name=id)
+    messages = Messages.objects.filter(sender_name=id, receiver_name=friend.id) | Messages.objects.filter(
+        sender_name=friend.id, receiver_name=id
+    )
 
     if request.method == "GET":
         friends = getFriendsList(id)
-        return render(request, "chat/messages.html",
-                      {'messages': messages,
-                       'friends': friends,
-                       'curr_user': curr_user, 'friend': friend})
+        return render(
+            request,
+            "chat/messages.html",
+            {
+                'messages': messages,
+                'friends': friends,
+                'curr_user': curr_user,
+                'friend': friend
+            }
+        )
 
 
 @csrf_exempt
